@@ -1,0 +1,5 @@
+{
+  "name": "gog",
+  "private": true,
+  "workspaces": ["engine", "app"]
+}

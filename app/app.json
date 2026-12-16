@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "GOG",
+    "slug": "gog",
+    "version": "1.0.0",
+    "scheme": "gog",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gog.app"
+    },
+    "android": {
+      "package": "com.gog.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "baseUrl": "/GOG/"
+    }
+  }
+}

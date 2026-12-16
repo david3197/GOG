@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "gog-engine": ["../engine/src/index.ts"]
+    },
+    "types": ["jest", "node"]
+  },
+  "include": ["app", "src", "tests", "*.d.ts", "*.js"],
+  "exclude": ["node_modules"]
+}
