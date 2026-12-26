@@ -60,7 +60,7 @@ export const DEFAULT_HANDS: Record<number, HandSpec> = {
 };
 
 export function baseState(config: Partial<GameConfig> = {}, a: Arrangement = {}): GameState {
-  const s = createGame({ playerCount: 3, seed: 7, ...config });
+  const s = createGame({ playerCount: 3, seed: 7, minTurnsBeforeCall: 0, ...config });
   const hands: Record<number, HandSpec> = {};
   for (let p = 0; p < s.config.playerCount; p++) {
     hands[p] = DEFAULT_HANDS[p]!;

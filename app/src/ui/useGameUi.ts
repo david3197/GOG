@@ -16,6 +16,7 @@ import type { InstructionKey, Token } from '../selection';
 import type { TParams, TranslationKey } from '../i18n';
 import { seatName } from './eventText';
 import { useReveals } from './useReveals';
+import type { TimedReveal } from './useReveals';
 import type { Reveal } from './eventText';
 
 export type UiMode = 'turn' | 'drawn' | 'command' | 'thief' | 'roundOver' | 'gameOver' | 'waiting';
@@ -45,11 +46,13 @@ export interface GameUi {
   pressSeat(seat: number): void;
   /** Slot menu (TAKE_DISCARD / MATCH) for the tapped own card, or null. */
   slotMenu: { slot: number; buttons: UiButton[] } | null;
-  reveals: Reveal[];
+  reveals: TimedReveal[];
   revealText: string | null;
   toast: string | null;
   nextRound: UiButton | null;
   closeSlotMenu(): void;
+  /** Direct actions for an own card at turn start (no menu). */
+  slotActions(slot: number): { type: string; onPress(): void }[];
 }
 
 const EMPTY: ReadonlySet<number> = new Set();
@@ -263,6 +266,8 @@ export function useGameUi(
     revealText: last ? t('reveal.card', { card: cardLabel(last.cardId, lang) }) : null,
     toast,
     closeSlotMenu: () => setMenuSlot(null),
+    slotActions: (slot) =>
+      mode === 'turn' ? (turn.slotMenus.get(slot) ?? []).map((a) => ({ type: a.type, onPress: () => submit(a) })) : [],
     nextRound: nextAction
       ? { key: 'next', label: t('action.nextRound'), kind: 'primary', onPress: () => submit(nextAction) }
       : null,

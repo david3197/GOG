@@ -5,6 +5,7 @@ import {
   eventsVisibleTo,
   getActingPlayer,
   getLegalActions,
+  getBotView,
   getPlayerView,
 } from 'gog-engine';
 import type { Action, BotLevel, GameEvent, GameState, PlayerView, RngState } from 'gog-engine';
@@ -23,7 +24,7 @@ const defaultScheduler: Scheduler = {
 };
 
 export interface LocalGameOptions {
-  botCount: 1 | 2 | 3;
+  botCount: 2 | 3 | 4 | 5 | 6;
   botLevel: BotLevel;
   /** A plain number is fine offline. Default: a fresh random seed. */
   seed?: number;
@@ -80,8 +81,9 @@ export class LocalGameController implements DisposableController {
     const seed = options.seed ?? randomSeed();
     this.botLevel = options.botLevel;
     this.scheduler = options.scheduler ?? defaultScheduler;
-    this.delayScale = options.delayScale ?? 1;
-    const playerCount = (options.botCount + 1) as 2 | 3 | 4;
+    // The reference game gives about five seconds per turn; the bots' own windows are shorter, so stretch them.
+    this.delayScale = options.delayScale ?? 3;
+    const playerCount = options.botCount + 1;
     // Every game in this app is against the bot, and David's rule cancels the thief there:
     // no guess phase, no score trade, Demas stays a normal 10-point card.
     this.state = createGame({ playerCount, seed, totalRounds: options.totalRounds, thiefRule: 'off' });
@@ -150,7 +152,7 @@ export class LocalGameController implements DisposableController {
     if (legalActions.length === 0) return;
     const rngState = this.botRng.get(actor) as RngState;
     const decision = chooseBotAction({
-      view: getPlayerView(this.state, actor),
+      view: getBotView(this.state, actor),
       legalActions,
       level: this.botLevel,
       rngState,

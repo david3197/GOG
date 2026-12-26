@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseBotAction } from "../src/bot/choose";
-import { getLegalActions, getPlayerView } from "../src/index";
+import { getLegalActions, getBotView } from "../src/index";
 import type { Action, PlayerView, RngState } from "../src/index";
 import { collectSnapshots } from "./botRunner";
 
@@ -16,7 +16,7 @@ describe("bot.speed", () => {
   it("averages under 3 ms and peaks under 100 ms per hard decision", () => {
     const snapshots = collectSnapshots(120, 77000);
     const fixtures: Fixture[] = snapshots.map((snap) => ({
-      view: getPlayerView(snap.state, snap.actor),
+      view: getBotView(snap.state, snap.actor),
       legalActions: getLegalActions(snap.state, snap.actor),
     }));
     let worst = 0;

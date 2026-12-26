@@ -1,4 +1,4 @@
-import { MIN_CARD_W, CARD_RATIO, MAX_TESTED_HAND, computeLayout, handSlotRects, layoutBlocks, rectInside, rectsOverlap } from '../src/layout';
+import { MIN_CARD_W, CARD_RATIO, MAX_TESTED_HAND, MIN_FAN_VISIBLE, NOMINAL_HAND, computeLayout, handSlotRects, layoutBlocks, rectInside, rectsOverlap } from '../src/layout';
 import type { Layout } from '../src/layout';
 
 const SIZES: { w: number; h: number; name: string }[] = [
@@ -58,7 +58,7 @@ describe.each(SIZES)('computeLayout $name', ({ w, h }) => {
       expect(layout.seats[0]!.side).toBe('bottom');
       const sides = layout.seats.slice(1).map((s) => s.side).sort();
       if (playerCount === 2) expect(sides).toEqual(['top']);
-      if (playerCount === 3) expect(sides).toEqual(w > h ? ['top', 'top'] : ['left', 'right']);
+      if (playerCount === 3) expect(sides).toEqual(['left', 'right']);
       if (playerCount === 4) expect(sides).toEqual(['left', 'right', 'top']);
     });
 
@@ -67,10 +67,14 @@ describe.each(SIZES)('computeLayout $name', ({ w, h }) => {
         for (const count of [1, 4, MAX_TESTED_HAND]) {
           for (const s of handSlotRects(seat, count)) expect(rectInside(s.rect, seat.cardsArea)).toBe(true);
         }
-        const four = handSlotRects(seat, 4);
-        for (let i = 0; i < four.length; i++) {
-          for (let j = i + 1; j < four.length; j++) expect(rectsOverlap(four[i]!.rect, four[j]!.rect)).toBe(false);
-        }
+        // A fanned hand may overlap. At a normal hand every card keeps enough of itself visible to
+        // read; a bigger hand overlaps more, which is why the card search gives up width instead.
+        const stepOf = (slots: ReturnType<typeof handSlotRects>): number =>
+          seat.flow === 'horizontal' ? slots[1]!.rect.x - slots[0]!.rect.x : slots[1]!.rect.y - slots[0]!.rect.y;
+        const nominal = handSlotRects(seat, NOMINAL_HAND);
+        expect(stepOf(nominal)).toBeGreaterThanOrEqual(MIN_FAN_VISIBLE * seat.cardW - 0.001);
+        const biggest = handSlotRects(seat, MAX_TESTED_HAND);
+        expect(stepOf(biggest)).toBeGreaterThan(0);
       }
     });
   });

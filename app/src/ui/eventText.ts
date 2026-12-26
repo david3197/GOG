@@ -67,6 +67,8 @@ export interface Reveal {
   player: number;
   slot: number;
   cardId: string;
+  /** The two cards shown at the start of a round have their own Start screen, so no pop-up for them. */
+  src?: 'initial' | 'eye';
 }
 
 /**
@@ -79,6 +81,19 @@ export function extractReveals(events: readonly GameEvent[]): Reveal[] {
     const d = e.data;
     if (e.type === 'COMMAND_SEE_OWN' && typeof d.slot === 'number' && typeof d.cardId === 'string') {
       out.push({ player: 0, slot: d.slot, cardId: d.cardId });
+      if (typeof d.slot2 === 'number' && typeof d.cardId2 === 'string') out.push({ player: 0, slot: d.slot2, cardId: d.cardId2 });
+    } else if (e.type === 'COMMAND_RESOLVED') {
+      // What everybody may see of a look: an eye on the card that was looked at, never the card.
+      const eye = (player: unknown, slot: unknown): void => {
+        if (typeof player === 'number' && typeof slot === 'number') out.push({ player, slot, cardId: '', src: 'eye' });
+      };
+      if (d.command === 'SEE_OWN') {
+        eye(d.actor, d.slot);
+        eye(d.actor, d.slot2);
+      } else if (d.command === 'PEEK_OTHER') eye(d.targetPlayer, d.slot);
+      else if (d.command === 'TAKE_A_ROUND' && Array.isArray(d.picks)) {
+        for (const k of d.picks as { player: number; slot: number }[]) eye(k.player, k.slot);
+      }
     } else if (
       e.type === 'COMMAND_PEEK' &&
       typeof d.targetPlayer === 'number' &&
@@ -96,7 +111,7 @@ export function extractReveals(events: readonly GameEvent[]): Reveal[] {
       }
     } else if (e.type === 'INITIAL_PEEK' && Array.isArray(d.cards)) {
       for (const c of d.cards as { slot: number; cardId: string }[]) {
-        out.push({ player: 0, slot: c.slot, cardId: c.cardId });
+        out.push({ player: 0, slot: c.slot, cardId: c.cardId, src: 'initial' });
       }
     }
   }

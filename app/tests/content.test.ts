@@ -41,7 +41,7 @@ describe('i18n', () => {
   });
 
   it('replaces parameters', () => {
-    expect(translate('en', 'seat.bot', { n: 2 })).toBe('The Guide 2');
+    expect(translate('en', 'seat.bot', { n: 2 })).toBe('Bot 2');
     expect(translate('ar', 'action.callReady')).toBe('جاهز أقابله');
   });
 });
@@ -50,7 +50,7 @@ describe('event text and scoreboard data', () => {
   const t = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate('en', k, p);
 
   it('describes public events and extracts private reveals', () => {
-    expect(describeEvent({ type: 'DRAW_PERFORMED', visibleTo: 'all', data: { player: 1 } }, t, 'en')).toBe('The Guide 1 drew a card.');
+    expect(describeEvent({ type: 'DRAW_PERFORMED', visibleTo: 'all', data: { player: 1 } }, t, 'en')).toBe('Bot 1 drew a card.');
     expect(describeEvent({ type: 'SOMETHING_ELSE', visibleTo: 'all', data: {} }, t, 'en')).toBeNull();
     const reveals = extractReveals([
       { type: 'COMMAND_PEEK', visibleTo: [0], data: { targetPlayer: 2, slot: 1, cardId: 'n3_1' } },
@@ -67,7 +67,7 @@ describe('event text and scoreboard data', () => {
   it('builds score rows and standings', () => {
     const view = getPlayerView(createGame({ playerCount: 2, seed: 1 }), 0);
     const data = buildScoreRows(view, t);
-    expect(data.header).toEqual(['You', 'The Guide 1']);
+    expect(data.header).toEqual(['You', 'Bot 1']);
     expect(data.rows[data.rows.length - 1]!.label).toBe('Total');
     expect(buildStandings(view, t)).toHaveLength(2);
   });

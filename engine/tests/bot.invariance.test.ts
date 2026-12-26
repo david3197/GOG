@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseBotAction } from "../src/bot/choose";
-import { getLegalActions, getPlayerView } from "../src/index";
+import { getLegalActions, getBotView } from "../src/index";
 import type { RngState } from "../src/index";
 import type { BotLevel } from "../src/bot/types";
 import { collectSnapshots, swapUnknownCards, type SwapVariant } from "./botRunner";
@@ -16,9 +16,9 @@ describe("bot.invariance: the bot cannot use cards it does not know", () => {
         const variant: SwapVariant = index % 2 === 0 ? "draw-pile" : "two-opponents";
         const swapped = swapUnknownCards(snap.state, snap.actor, variant);
         if (!swapped) continue;
-        const view = getPlayerView(snap.state, snap.actor);
+        const view = getBotView(snap.state, snap.actor);
         const legal = getLegalActions(snap.state, snap.actor);
-        const otherView = getPlayerView(swapped, snap.actor);
+        const otherView = getBotView(swapped, snap.actor);
         const otherLegal = getLegalActions(swapped, snap.actor);
         expect(JSON.stringify(otherView)).toBe(JSON.stringify(view));
         expect(JSON.stringify(otherLegal)).toBe(JSON.stringify(legal));

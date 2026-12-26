@@ -1,6 +1,13 @@
 import { enumerateDecisionActions, enumerateResolveActions } from "./commands";
 import type { Action, GameState, PlayerId } from "./types";
 
+/** GOG can be called only after every player has played `minTurnsBeforeCall` turns of the round. */
+export function callAllowed(s: GameState): boolean {
+  const taken = s.turnsTaken ?? [];
+  return Array.from({ length: s.config.playerCount }, (_, p) => taken[p] ?? 0).every((t) => t >= s.config.minTurnsBeforeCall);
+}
+
+
 export function canDraw(s: GameState): boolean {
   return s.drawPile.length > 0 || s.discardPile.length > 1;
 }
@@ -39,7 +46,7 @@ export function getLegalActions(state: GameState, playerId: PlayerId): Action[] 
         for (const slotIndex of slots) out.push({ type: "TAKE_DISCARD", slotIndex });
         for (const slotIndex of slots) out.push({ type: "MATCH", slotIndex });
       }
-      if (s.caller === null) out.push({ type: "CALL_READY" });
+      if (s.caller === null && callAllowed(s)) out.push({ type: "CALL_READY" });
       return out;
     case "DRAWN_DECISION":
       if (playerId !== s.currentPlayer) return out;

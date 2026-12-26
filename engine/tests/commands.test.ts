@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, getLegalActions } from "../src/index";
+import { applyAction, getLegalActions, getPlayerView } from "../src/index";
 import type { Action, CommandParams, CopyableCommand } from "../src/index";
 import { cid, countCards, expectFail, nid, startCommand, step } from "./helpers";
 
@@ -318,5 +318,37 @@ describe("every enumerated legal action is accepted", () => {
       expect(step(s, 0, a)).toBeTruthy();
       expect(JSON.stringify(s)).toBe(before);
     }
+  });
+});
+
+describe("temporary reveals (hands stay face down)", () => {
+  const faceDown = (s: ReturnType<typeof startCommand>, viewer: number): boolean =>
+    getPlayerView(s, viewer).hands.flat().every((x) => x.hidden);
+
+  it("SEE_OWN: the look is a reveal for the actor only, the hand stays face down, the next action clears it", () => {
+    const k = step(startCommand("SEE_OWN"), 0, resolve({ command: "SEE_OWN", slot: 2 }));
+    expect(faceDown(k, 0)).toBe(true);
+    expect(getPlayerView(k, 0).reveals.map((r) => [r.player, r.slot, r.source])).toEqual([[0, 2, "SEE_OWN"]]);
+    expect(getPlayerView(k, 1).reveals).toEqual([]);
+    const next = step(k, 1, { type: "DRAW" });
+    expect(getPlayerView(next, 0).reveals).toEqual([]);
+    expect(faceDown(next, 0)).toBe(true);
+  });
+  it("PEEK_OTHER: the actor gets the other player's card as a reveal and nobody else does", () => {
+    const k = step(startCommand("PEEK_OTHER"), 0, resolve({ command: "PEEK_OTHER", targetPlayer: 1, slot: 3 }));
+    expect(faceDown(k, 0)).toBe(true);
+    expect(getPlayerView(k, 0).reveals.map((r) => [r.player, r.slot, r.source])).toEqual([[1, 3, "PEEK_OTHER"]]);
+    expect(getPlayerView(k, 1).reveals).toEqual([]);
+    expect(getPlayerView(k, 2).reveals).toEqual([]);
+  });
+  it("TAKE_A_ROUND: one reveal per picked card, hands stay face down, cleared by the next action", () => {
+    const k = step(
+      startCommand("TAKE_A_ROUND"),
+      0,
+      resolve({ command: "TAKE_A_ROUND", picks: [{ player: 0, slot: 3 }, { player: 1, slot: 2 }, { player: 2, slot: 1 }] }),
+    );
+    expect(faceDown(k, 0)).toBe(true);
+    expect(getPlayerView(k, 0).reveals.map((r) => [r.player, r.slot])).toEqual([[0, 3], [1, 2], [2, 1]]);
+    expect(getPlayerView(step(k, 1, { type: "DRAW" }), 0).reveals).toEqual([]);
   });
 });

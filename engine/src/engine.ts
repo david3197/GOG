@@ -6,10 +6,11 @@ import {
   resolveCommand,
   resolveSwapDecision,
 } from "./commands";
-import { hasTurnAction } from "./legal";
+import { addReveal } from "./commands";
+import { callAllowed, hasTurnAction } from "./legal";
 import { seedToRngState, shuffleInState } from "./rng";
 import { finalizeRound, thiefGuessRequired } from "./scoring";
-import type { Action, ApplyResult, GameConfig, GameState, PlayerId, ResolvedConfig, ThiefRule } from "./types";
+import type { Action, ApplyResult, PowerCommand, GameConfig, GameState, PlayerId, ResolvedConfig, ThiefRule } from "./types";
 
 const HAND_SIZE = 4;
 
@@ -24,7 +25,7 @@ function allPlayerIds(s: GameState): PlayerId[] {
 // ---- Setup ----------------------------------------------------------------
 
 export function createGame(config: GameConfig): GameState {
-  if (![2, 3, 4].includes(config.playerCount)) throw new RangeError("playerCount must be 2, 3 or 4");
+  if (!Number.isInteger(config.playerCount) || config.playerCount < 2 || config.playerCount > 7) throw new RangeError("playerCount must be 2 to 7");
   const totalRounds = config.totalRounds ?? 5;
   if (!Number.isInteger(totalRounds) || totalRounds < 1) throw new RangeError("totalRounds must be a positive integer");
   const failedMatchPenalty = config.failedMatchPenalty ?? 10;
@@ -33,12 +34,15 @@ export function createGame(config: GameConfig): GameState {
   if (thiefRule !== "swapWithGuess" && thiefRule !== "swap" && thiefRule !== "adopt" && thiefRule !== "off") {
     throw new RangeError('thiefRule must be "swapWithGuess", "swap", "adopt" or "off"');
   }
+  const minTurnsBeforeCall = config.minTurnsBeforeCall ?? 3;
+  if (!Number.isInteger(minTurnsBeforeCall) || minTurnsBeforeCall < 0) throw new RangeError("minTurnsBeforeCall must be 0 or more");
   const rngState = seedToRngState(config.seed);
   const resolved: ResolvedConfig = {
     playerCount: config.playerCount,
     totalRounds,
     failedMatchPenalty,
     thiefRule,
+    minTurnsBeforeCall,
   };
   const s: GameState = {
     config: resolved,
@@ -67,12 +71,15 @@ function dealRound(s: GameState): void {
   const n = s.config.playerCount;
   const deck = shuffleInState(s, canonicalDeckIds());
   s.hands = Array.from({ length: n }, () => []);
+  s.reveals = [];
+  s.turnsTaken = Array.from({ length: n }, () => 0);
   for (let p = 0; p < n; p++) {
     for (let i = 0; i < HAND_SIZE; i++) {
       const cardId = deck.pop() as string;
       s.hands[p]!.push({ cardId, knownBy: i < 2 ? [p] : [] });
     }
   }
+  for (let p = 0; p < n; p++) for (const slot of [0, 1]) addReveal(s, p, p, slot, "INITIAL_PEEK");
   s.discardPile = [deck.pop() as string];
   s.drawPile = deck;
   s.drawn = null;
@@ -104,6 +111,8 @@ function beginTurn(ctx: Ctx): void {
 
 function endTurn(ctx: Ctx): void {
   const s = ctx.s;
+  const taken = (s.turnsTaken ??= Array.from({ length: s.config.playerCount }, () => 0));
+  taken[s.currentPlayer] = (taken[s.currentPlayer] ?? 0) + 1;
   s.drawn = null;
   s.pending = null;
   if (s.caller === null) {
@@ -186,6 +195,20 @@ function doKeepDrawn(ctx: Ctx, p: PlayerId, slotIndex: number): string | null {
   return null;
 }
 
+/**
+ * The command a discarded card fires. Command cards fire their own. The 7 and the 8 let the player look
+ * at one of their own cards, the 9 and the 10 at one card of another player (confirmed by playing: the
+ * printed text of these four cards is only a "know more" prompt). Nothing fires when a card is taken.
+ */
+export function discardCommand(card: ReturnType<typeof getCard>): PowerCommand | null {
+  if (card.kind === "command") return card.command && card.command !== "THIEF" ? card.command : null;
+  if (card.kind === "number") {
+    if (card.value === 7 || card.value === 8) return "SEE_OWN";
+    if (card.value === 9 || card.value === 10) return "PEEK_OTHER";
+  }
+  return null;
+}
+
 function doDiscardDrawn(ctx: Ctx, p: PlayerId): string | null {
   const s = ctx.s;
   const err = requireTurn(s, p, "DISCARD_DRAWN", "DRAWN_DECISION");
@@ -195,10 +218,11 @@ function doDiscardDrawn(ctx: Ctx, p: PlayerId): string | null {
   s.discardPile.push(drawn.cardId);
   s.drawn = null;
   emit(ctx, "CARD_DISCARDED", "all", { player: p, cardId: drawn.cardId, reason: "DISCARDED_DRAWN" });
-  if (card.kind === "command" && card.command && card.command !== "THIEF") {
+  const command = discardCommand(card);
+  if (command) {
     s.phase = "COMMAND_PENDING";
-    s.pending = { command: card.command, actor: p, step: "RESOLVE" };
-    emit(ctx, "COMMAND_PENDING", "all", { player: p, command: card.command });
+    s.pending = { command, actor: p, step: "RESOLVE" };
+    emit(ctx, "COMMAND_PENDING", "all", { player: p, command });
     return null;
   }
   endTurn(ctx);
@@ -237,6 +261,7 @@ function doMatch(ctx: Ctx, p: PlayerId, slotIndex: number): string | null {
   } else {
     s.penalties[p] = (s.penalties[p] ?? 0) + s.config.failedMatchPenalty;
     slot.knownBy = allPlayerIds(s);
+    for (const v of allPlayerIds(s)) addReveal(s, v, p, slotIndex, "MATCH_FAILED");
     emit(ctx, "MATCH_FAILED", "all", { player: p, slotIndex, cardId: card.id, penalty: s.config.failedMatchPenalty });
   }
   endTurn(ctx);
@@ -248,6 +273,7 @@ function doCallReady(ctx: Ctx, p: PlayerId): string | null {
   const err = requireTurn(s, p, "CALL_READY", "TURN_START");
   if (err) return err;
   if (s.caller !== null) return "Someone has already called ready this round";
+  if (!callAllowed(s)) return "Nobody may call GOG before every player has played their first turns";
   s.caller = p;
   const n = s.config.playerCount;
   s.finalTurnQueue = Array.from({ length: n - 1 }, (_, i) => (p + 1 + i) % n);
@@ -365,6 +391,7 @@ export function applyAction(state: GameState, playerId: PlayerId, action: Action
     if (!action || typeof action !== "object") return { ok: false, error: "Action must be an object" };
     if (state.phase === "GAME_OVER") return { ok: false, error: "The game is over" };
     const ctx: Ctx = { s: deepClone(state), events: [] };
+    ctx.s.reveals = [];
     const error = dispatch(ctx, playerId, action);
     if (error !== null) return { ok: false, error };
     return { ok: true, state: ctx.s, events: ctx.events };

@@ -13,6 +13,7 @@ export default function Game(): React.JSX.Element {
   const controller = useGameStore((s) => s.controller);
   const setup = useGameStore((s) => s.setup);
   const startGame = useGameStore((s) => s.startGame);
+  const online = useGameStore((s) => s.online);
   const endGame = useGameStore((s) => s.endGame);
 
   useEffect(() => {
@@ -30,7 +31,12 @@ export default function Game(): React.JSX.Element {
     <GameScreen
       controller={controller}
       setup={setup}
-      onPlayAgain={() => startGame(setup)}
+      onPlayAgain={() => {
+        if (online) {
+          endGame();
+          router.replace('/');
+        } else startGame(setup);
+      }}
       onHome={() => {
         endGame();
         router.replace('/');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseBotAction } from "../src/bot/choose";
-import { getLegalActions, getPlayerView } from "../src/index";
+import { getLegalActions, getBotView } from "../src/index";
 import type { Action, GameState, PlayerView, RngState } from "../src/index";
 import type { BotLevel } from "../src/bot/types";
 import { seedToRngState } from "../src/rng";
@@ -40,7 +40,7 @@ describe("bot.takearound: TAKE_A_ROUND reveals something new", () => {
   for (const level of LEVELS) {
     it(`${level} always picks at least one card it cannot see yet`, () => {
       const state = pendingTakeARound();
-      const view = getPlayerView(state, 0);
+      const view = getBotView(state, 0);
       expect(isHiddenFor(view, 0, 0)).toBe(false);
       expect(isHiddenFor(view, 0, 1)).toBe(false);
       expect(isHiddenFor(view, 0, 2)).toBe(true);
@@ -70,7 +70,7 @@ describe("bot.takearound: TAKE_A_ROUND reveals something new", () => {
       ] as (string | [string, number[]])[],
     };
     const state = pendingTakeARound(hands as typeof HANDS);
-    const view = getPlayerView(state, 0);
+    const view = getBotView(state, 0);
     expect(view.hands[0]!.filter((slot) => slot.hidden).length).toBe(1);
     const legal = getLegalActions(state, 0);
     let resolved = 0;

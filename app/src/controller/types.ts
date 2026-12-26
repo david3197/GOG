@@ -21,8 +21,8 @@ export interface GameController {
 }
 
 export interface GameSetup {
-  /** Number of bots, 1 to 3. The human is seat 0 and the bots are seats 1..n. */
-  botCount: 1 | 2 | 3;
+  /** Number of bots, 2 to 6. The human is seat 0 and the bots are seats 1..n. */
+  botCount: 2 | 3 | 4 | 5 | 6;
   botLevel: BotLevel;
 }
 

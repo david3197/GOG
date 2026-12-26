@@ -11,7 +11,7 @@ import { TOTAL_CHARACTERS, useProfile } from '../src/store/profile';
 import { formatNumber } from '../src/i18n';
 
 const LEVELS: BotLevel[] = ['easy', 'medium', 'hard'];
-const BOT_COUNTS: (1 | 2 | 3)[] = [1, 2, 3];
+const BOT_COUNTS: (2 | 3 | 4 | 5 | 6)[] = [2, 3, 4, 5, 6];
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress(): void }): React.JSX.Element {
   return (
@@ -69,7 +69,7 @@ export default function Home(): React.JSX.Element {
     if (!profileLoaded) void loadProfile();
   }, [profileLoaded, loadProfile]);
   const [setupOpen, setSetupOpen] = useState(false);
-  const [botCount, setBotCount] = useState<1 | 2 | 3>(1);
+  const [botCount, setBotCount] = useState<2 | 3 | 4 | 5 | 6>(2);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
@@ -119,6 +119,8 @@ export default function Home(): React.JSX.Element {
           </View>
         ) : (
           <>
+            <BigButton label={t('home.privateRoom')} primary onPress={() => router.push('/lobby?mode=private')} />
+            <BigButton label={t('home.publicRoom')} primary onPress={() => router.push('/lobby?mode=public')} />
             <BigButton label={t('home.play')} primary onPress={() => setSetupOpen(true)} />
             <BigButton label={t('home.profile')} onPress={() => router.push('/profile')} />
             <BigButton label={t('home.settings')} onPress={() => router.push('/settings')} />

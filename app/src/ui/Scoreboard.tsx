@@ -36,6 +36,42 @@ export function buildScoreRows(view: PlayerView, t: Translate): { header: string
   return { header, rows, thiefLines };
 }
 
+/** One player's line in the end-of-round summary. */
+export interface SummaryEntry {
+  seat: number;
+  name: string;
+  /** Cumulative total over every round so far: the primary number. Lower is better. */
+  total: number;
+  /** This round's own score (secondary, shown as +N). Null before any round has been scored. */
+  roundScore: number | null;
+  /** Holds the lowest cumulative total (ties share the mark). */
+  leader: boolean;
+  roundWinner: boolean;
+}
+
+/**
+ * The end-of-round summary: cumulative totals first (lowest on top), this round's score beside each,
+ * the leader marked, and who won the round. Pure data, no rendering.
+ */
+export function buildRoundSummary(view: PlayerView, t: Translate): { entries: SummaryEntry[]; roundWinnerText: string | null } {
+  const last = view.history[view.history.length - 1];
+  const best = Math.min(...view.totals);
+  const entries = view.totals
+    .map((total, seat): SummaryEntry => ({
+      seat,
+      name: seatName(seat, t),
+      total,
+      roundScore: last ? (last.scores[seat] ?? 0) : null,
+      leader: total === best,
+      roundWinner: !!last && last.winners.includes(seat),
+    }))
+    .sort((a, b) => a.total - b.total || a.seat - b.seat);
+  const roundWinnerText = last
+    ? t('score.roundWinner', { round: last.round, names: last.winners.map((w) => seatName(w, t)).join(', ') })
+    : null;
+  return { entries, roundWinnerText };
+}
+
 /** Final standings, lowest total first. */
 export function buildStandings(view: PlayerView, t: Translate): string[] {
   const order = view.totals.map((score, seat) => ({ score, seat })).sort((a, b) => a.score - b.score || a.seat - b.seat);
@@ -44,8 +80,25 @@ export function buildStandings(view: PlayerView, t: Translate): string[] {
 
 export function Scoreboard({ view, t, final }: { view: PlayerView; t: Translate; final: boolean }): React.JSX.Element {
   const { header, rows, thiefLines } = buildScoreRows(view, t);
+  const summary = buildRoundSummary(view, t);
   return (
     <View style={{ gap: 6 }}>
+      {summary.roundWinnerText ? (
+        <AppText style={{ fontWeight: '800', color: colors.accent }}>{summary.roundWinnerText}</AppText>
+      ) : null}
+      {summary.entries.map((e) => (
+        <View key={e.seat} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <AppText style={{ width: 22, fontSize: 16 }}>{e.leader ? '🏆' : ''}</AppText>
+          <AppText style={{ flex: 1, fontWeight: e.leader ? '800' : '600' }}>
+            {e.name}
+            {e.leader ? ` · ${t('score.leader')}` : ''}
+          </AppText>
+          <AppText style={{ fontSize: 22, fontWeight: '900', minWidth: 44, textAlign: 'center' }}>{e.total}</AppText>
+          {e.roundScore !== null ? (
+            <AppText style={{ fontSize: 12, color: colors.textMuted, minWidth: 40 }}>{t('score.thisRound', { n: e.roundScore })}</AppText>
+          ) : null}
+        </View>
+      ))}
       {final ? (
         <>
           <AppText style={{ fontWeight: '800', color: colors.accent }}>

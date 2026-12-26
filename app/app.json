@@ -4,7 +4,7 @@
     "slug": "gog",
     "version": "1.0.0",
     "scheme": "gog",
-    "orientation": "default",
+    "orientation": "landscape",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {

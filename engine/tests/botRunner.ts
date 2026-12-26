@@ -1,4 +1,4 @@
-import { applyAction, createGame, getActingPlayer, getLegalActions, getPlayerView } from "../src/index";
+import { applyAction, createGame, getActingPlayer, getLegalActions, getBotView } from "../src/index";
 import { chooseBotAction } from "../src/bot/choose";
 import { seedToRngState } from "../src/rng";
 import type { Action, GameState, PlayerId, RngState } from "../src/index";
@@ -46,7 +46,7 @@ export function playBotGame(levels: BotLevel[], seed: number | RngState, totalRo
     if (legal.length === 0) throw new Error(`no legal action for player ${actor} in phase ${state.phase}`);
     const level = levels[actor] as BotLevel;
     const decision = chooseBotAction({
-      view: getPlayerView(state, actor),
+      view: getBotView(state, actor),
       legalActions: legal,
       level,
       rngState: rngStates[actor] as RngState,
@@ -85,7 +85,7 @@ export function collectSnapshots(count: number, seedBase: number): Snapshot[] {
       const legal = getLegalActions(state, actor);
       if (legal.length > 1 && step > 4) out.push({ state, actor });
       const decision = chooseBotAction({
-        view: getPlayerView(state, actor),
+        view: getBotView(state, actor),
         legalActions: legal,
         level: levels[actor] as BotLevel,
         rngState: rngStates[actor] as RngState,

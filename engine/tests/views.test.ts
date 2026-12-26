@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createGame, eventsVisibleTo, getActingPlayer, getLegalActions, getPlayerView } from "../src/index";
+import { createGame, eventsVisibleTo, getActingPlayer, getBotView, getLegalActions, getPlayerView } from "../src/index";
 import type { GameState, PlayerId } from "../src/index";
 import { act, baseState, cid, nid, step } from "./helpers";
 
 function allowedIds(s: GameState, viewer: PlayerId): Set<string> {
   const ok = new Set<string>(s.discardPile);
-  for (const hand of s.hands) for (const slot of hand) if (slot.knownBy.includes(viewer)) ok.add(slot.cardId);
+  for (const r of s.reveals ?? []) if (r.viewer === viewer) ok.add(r.cardId);
   if (s.drawn?.by === viewer) ok.add(s.drawn.cardId);
   return ok;
 }
@@ -28,16 +28,22 @@ function assertNoLeak(s: GameState): void {
 }
 
 describe("getPlayerView", () => {
-  it("shows own slots 0 and 1, hides the rest, preserves slot indexes", () => {
+  it("deals every hand face down; the two start cards come as a temporary INITIAL_PEEK reveal", () => {
     const s = createGame({ playerCount: 3, seed: 11 });
     const v = getPlayerView(s, 1);
-    expect(v.hands[1]!.map((x) => x.hidden)).toEqual([false, false, true, true]);
-    const slot0 = v.hands[1]![0]!;
-    expect(slot0.hidden === false && slot0.card.id).toBe(s.hands[1]![0]!.cardId);
-    expect(v.hands[0]!.every((x) => x.hidden)).toBe(true);
-    expect(v.hands[2]!.every((x) => x.hidden)).toBe(true);
-    expect(v.drawPileCount).toBe(s.drawPile.length);
+    expect(v.hands.every((h) => h.every((x) => x.hidden))).toBe(true);
+    expect(v.reveals.map((r) => [r.player, r.slot, r.source])).toEqual([[1, 0, "INITIAL_PEEK"], [1, 1, "INITIAL_PEEK"]]);
+    expect(v.reveals[0]!.card.id).toBe(s.hands[1]![0]!.cardId);
     expect(v.discardPile.map((c) => c.id)).toEqual(s.discardPile);
+    // The engine still remembers them: the bot's own view shows what it has seen.
+    expect(getBotView(s, 1).hands[1]!.map((x) => x.hidden)).toEqual([false, false, true, true]);
+    expect(getBotView(s, 1).hands[0]!.every((x) => x.hidden)).toBe(true);
+  });
+  it("reveals are gone after the next action and the hand is still face down", () => {
+    let s = baseState();
+    s = step(s, 0, { type: "DRAW" });
+    expect(getPlayerView(s, 0).reveals).toEqual([]);
+    expect(getPlayerView(s, 0).hands.flat().every((x) => x.hidden)).toBe(true);
   });
   it("never leaks unknown card ids (JSON check) at the start", () => {
     for (const seed of [1, 2, 3]) assertNoLeak(createGame({ playerCount: 4, seed }));
@@ -52,28 +58,33 @@ describe("getPlayerView", () => {
     assertNoLeak(s);
     s = step(s, 0, { type: "RESOLVE_COMMAND", params: { command: "PEEK_OTHER", targetPlayer: 1, slot: 3 } });
     assertNoLeak(s);
-    const seen = getPlayerView(s, 0).hands[1]![3]!;
-    expect(seen.hidden === false && seen.card.id).toBe(nid(4));
-    expect(getPlayerView(s, 2).hands[1]![3]).toEqual({ hidden: true });
+    const view0 = getPlayerView(s, 0);
+    expect(view0.hands[1]![3]).toEqual({ hidden: true });
+    expect(view0.reveals.map((r) => [r.player, r.slot, r.card.id, r.source])).toEqual([[1, 3, nid(4), "PEEK_OTHER"]]);
+    expect(getPlayerView(s, 2).reveals).toEqual([]);
+    expect(getBotView(s, 0).hands[1]![3]).toMatchObject({ hidden: false });
+
     s = step(s, 1, { type: "MATCH", slotIndex: 1 });
     assertNoLeak(s);
-    const failed = getPlayerView(s, 2).hands[1]![1]!;
-    expect(failed.hidden === false && failed.card.id).toBe(nid(2));
+    const failed = getPlayerView(s, 2).reveals.find((r) => r.source === "MATCH_FAILED");
+    expect(failed?.card.id).toBe(nid(2));
   });
   it("SWAP_AND_SEE shows the actor every one of their own cards, and nobody else's", () => {
     let s = baseState({}, { drawTop: cid("SWAP_AND_SEE") });
     s = step(step(s, 0, { type: "DRAW" }), 0, { type: "DISCARD_DRAWN" });
     s = step(s, 0, { type: "RESOLVE_COMMAND", params: { command: "SWAP_AND_SEE" } });
     assertNoLeak(s);
-    const mine = getPlayerView(s, 0).hands[0]!;
-    expect(mine.every((slot) => !slot.hidden)).toBe(true);
-    expect(getPlayerView(s, 1).hands[0]!.every((slot) => slot.hidden)).toBe(true);
+    const v0 = getPlayerView(s, 0);
+    expect(v0.hands[0]!.every((slot) => slot.hidden)).toBe(true);
+    expect(v0.reveals.filter((r) => r.source === "SWAP_AND_SEE").map((r) => r.slot)).toEqual([0, 1, 2, 3]);
+    expect(getPlayerView(s, 1).reveals).toEqual([]);
     expect(getPlayerView(s, 0).pending).toEqual({ command: "SWAP_AND_SEE", actor: 0, step: "SWAP_DECISION" });
   });
-  it("shows a card taken from the discard pile to everyone", () => {
+  it("keeps a card taken from the discard pile face down, but the bots remember it", () => {
     const s = step(baseState(), 0, { type: "TAKE_DISCARD", slotIndex: 3 });
     for (const viewer of [0, 1, 2]) {
-      const slot = getPlayerView(s, viewer).hands[0]![3]!;
+      expect(getPlayerView(s, viewer).hands[0]![3]).toEqual({ hidden: true });
+      const slot = getBotView(s, viewer).hands[0]![3]!;
       expect(slot.hidden === false && slot.card.id).toBe(nid(5, 2));
     }
     assertNoLeak(s);

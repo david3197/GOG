@@ -30,6 +30,8 @@ export function ActionBar({ rect, title, instruction, buttons }: ActionBarProps)
         backgroundColor: colors.surface,
         borderRadius: radii.button,
         padding: 6,
+        // The row sits above the bottom edge with room to spare, so a button never looks cut off.
+        paddingBottom: 18,
         justifyContent: 'space-between',
       }}
     >
@@ -49,11 +51,14 @@ export function ActionBar({ rect, title, instruction, buttons }: ActionBarProps)
             key={b.key}
             onPress={b.onPress}
             style={{
-              minHeight: MIN_TOUCH - 6,
-              paddingHorizontal: 12,
+              minHeight: MIN_TOUCH - 4,
+              paddingHorizontal: 14,
               borderRadius: radii.button,
               justifyContent: 'center',
+              // A dark button on the dark bar needs an edge of its own to read as a button.
               backgroundColor: b.kind === 'primary' ? colors.accent : colors.surfaceAlt,
+              borderWidth: b.kind === 'primary' ? 0 : 1,
+              borderColor: colors.cardGold,
             }}
           >
             <AppText

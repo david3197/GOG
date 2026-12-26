@@ -9,6 +9,7 @@ import type {
   GameState,
   ItsUpToYouParams,
   PlayerId,
+  RevealSource,
 } from "./types";
 
 export interface Ctx {
@@ -46,9 +47,17 @@ export function isSlot(s: GameState, p: unknown, slot: unknown): boolean {
   return isPlayer(s, p) && typeof slot === "number" && Number.isInteger(slot) && slot >= 0 && slot < (s.hands[p]?.length ?? 0);
 }
 
-function learn(s: GameState, player: PlayerId, slot: number, who: PlayerId): void {
+/** Records a temporary look for one viewer. The memory (knownBy) is separate and permanent. */
+export function addReveal(s: GameState, viewer: PlayerId, player: PlayerId, slot: number, source: RevealSource): void {
+  const seq = (s.revealSeq ?? 0) + 1;
+  s.revealSeq = seq;
+  (s.reveals ??= []).push({ seq, viewer, player, slot, cardId: s.hands[player]![slot]!.cardId, source });
+}
+
+function learn(s: GameState, player: PlayerId, slot: number, who: PlayerId, source: RevealSource): void {
   const sl = s.hands[player]![slot]!;
   if (!sl.knownBy.includes(who)) sl.knownBy.push(who);
+  addReveal(s, who, player, slot, source);
 }
 
 function allPlayers(s: GameState): PlayerId[] {
@@ -105,15 +114,24 @@ function applyPower(ctx: Ctx, actor: PlayerId, p: CopyableParams): CmdResult {
   switch (p.command) {
     case "SEE_OWN": {
       if (!isSlot(s, actor, p.slot)) return fail("Invalid own slot");
-      learn(s, actor, p.slot, actor);
-      emit(ctx, "COMMAND_SEE_OWN", [actor], { slot: p.slot, cardId: s.hands[actor]![p.slot]!.cardId });
-      emit(ctx, "COMMAND_RESOLVED", "all", { command: p.command, actor, slot: p.slot });
+      if (p.slot2 !== undefined && (!isSlot(s, actor, p.slot2) || p.slot2 === p.slot)) return fail("Invalid second own slot");
+      learn(s, actor, p.slot, actor, "SEE_OWN");
+      const data: Record<string, unknown> = { slot: p.slot, cardId: s.hands[actor]![p.slot]!.cardId };
+      const pub: Record<string, unknown> = { command: p.command, actor, slot: p.slot };
+      if (p.slot2 !== undefined) {
+        learn(s, actor, p.slot2, actor, "SEE_OWN");
+        data.slot2 = p.slot2;
+        data.cardId2 = s.hands[actor]![p.slot2]!.cardId;
+        pub.slot2 = p.slot2;
+      }
+      emit(ctx, "COMMAND_SEE_OWN", [actor], data);
+      emit(ctx, "COMMAND_RESOLVED", "all", pub);
       return done;
     }
     case "PEEK_OTHER": {
       if (!isPlayer(s, p.targetPlayer) || p.targetPlayer === actor) return fail("Target must be another player");
       if (!isSlot(s, p.targetPlayer, p.slot)) return fail("Invalid target slot");
-      learn(s, p.targetPlayer, p.slot, actor);
+      learn(s, p.targetPlayer, p.slot, actor, "PEEK_OTHER");
       emit(ctx, "COMMAND_PEEK", [actor], {
         targetPlayer: p.targetPlayer,
         slot: p.slot,
@@ -171,7 +189,7 @@ function applyPower(ctx: Ctx, actor: PlayerId, p: CopyableParams): CmdResult {
       if (handSize(s, actor) === 0) return fail("Your hand is empty: there is nothing to look at");
       const cards: { slot: number; cardId: string }[] = [];
       for (const slot of slotsOf(s, actor)) {
-        learn(s, actor, slot, actor);
+        learn(s, actor, slot, actor, "SWAP_AND_SEE");
         cards.push({ slot, cardId: s.hands[actor]![slot]!.cardId });
       }
       s.pending!.step = "SWAP_DECISION";
@@ -199,7 +217,7 @@ function applyTakeARound(ctx: Ctx, actor: PlayerId, p: Extract<CopyableParams, {
   }
   const learned: { player: PlayerId; slot: number; cardId: string }[] = [];
   for (const pick of picks) {
-    learn(s, pick.player, pick.slot, actor);
+    learn(s, pick.player, pick.slot, actor, "TAKE_A_ROUND");
     learned.push({ ...pick, cardId: s.hands[pick.player]![pick.slot]!.cardId });
   }
   emit(ctx, "COMMAND_TAKE_A_ROUND", [actor], { cards: learned });
@@ -250,7 +268,9 @@ export function enumerateParams(s: GameState, actor: PlayerId, type: CopyableCom
   const mine = slotsOf(s, actor);
   switch (type) {
     case "SEE_OWN":
-      for (const slot of mine) out.push({ command: "SEE_OWN", slot });
+      // Two of your own cards (one when only one is left).
+      if (mine.length < 2) for (const slot of mine) out.push({ command: "SEE_OWN", slot });
+      else for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) out.push({ command: "SEE_OWN", slot: mine[i]!, slot2: mine[j]! });
       break;
     case "PEEK_OTHER":
       for (const t of others(s, actor))

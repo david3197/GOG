@@ -1,13 +1,17 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { DisposableController, GameSetup } from '../controller/types';
 import { computeLayout } from '../layout';
 import { colors } from '../theme';
 import { useSettings, useT } from '../store/settings';
-import { ActionBar } from './ActionBar';
+import { Controls } from './Controls';
+import { RevealPopup } from './RevealPopup';
+import { FLIP_MS } from './motionConfig';
+import { preloadSounds } from '../audio/player';
 import { AppText } from './AppText';
 import { Card } from './Card';
+import { AnimatedRect } from './Motion';
 import { CardInfoSheet } from './CardInfoSheet';
 import { shouldShowLoseMessage } from './loseMessage';
 import { cardVerse } from '../content/cardTexts';
@@ -20,7 +24,11 @@ import { Sheet, SheetButton } from './Sheets';
 import { TableSurface } from './Table';
 import { cardName, describeEvent, seatName } from './eventText';
 import { cardTitle } from '../content/cardContent';
+import { revealedFor } from './revealedCards';
 import { useGameUi } from './useGameUi';
+import type { GameUi } from './useGameUi';
+import { RoundFlow } from './round';
+import { THROW_MS, Flip, TapZones, FlyLayer, FxLayer, ZoomOverlay, useZoom } from './fx';
 
 export interface GameScreenProps {
   controller: DisposableController;
@@ -29,11 +37,13 @@ export interface GameScreenProps {
   onHome(): void;
 }
 
-const LOG_LINES = 4;
+/** No slot is selectable; used when the strong highlight is the one that matters. */
+const EMPTY_SLOTS: ReadonlySet<number> = new Set();
 
 export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps): React.JSX.Element {
   const t = useT();
   const lang = useSettings((s) => s.language);
+  useEffect(() => preloadSounds(), []);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const ui = useGameUi(controller, t, lang, cardName);
@@ -68,20 +78,40 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
     [width, height, view.config.playerCount, insets.top, insets.right, insets.bottom, insets.left],
   );
 
-  const logLines = useMemo(() => {
-    const lines: string[] = [];
-    for (let i = ui.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
-      const text = describeEvent(ui.events[i]!, t, lang);
-      if (text) lines.push(text);
-    }
-    return lines;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ui.events, lang]);
+  const describe = useCallback((e: (typeof ui.events)[number]) => describeEvent(e, t, lang), [lang]);
 
   const topDiscard = view.discardPile.length > 0 ? view.discardPile[view.discardPile.length - 1]! : null;
+  // Where the top card of the discard pile comes from: the seat that threw it, so the card travels
+  // across the table instead of appearing in the pile.
+  const discardFrom = useMemo(() => {
+    for (let i = ui.events.length - 1; i >= 0; i--) {
+      const e = ui.events[i];
+      if (e.type === 'CARD_DISCARDED') {
+        const seatId = (e.data as { player?: number }).player;
+        const seat = layout.seats.find((x) => x.seat === seatId);
+        if (seat) return seat.cardsArea;
+        break;
+      }
+    }
+    return layout.drawnSpot;
+  }, [ui.events, layout]);
   const sheetOpen = ui.mode === 'roundOver' || ui.mode === 'gameOver' || ui.slotMenu !== null || infoKey !== null;
   const showLose = shouldShowLoseMessage(view, learnedKeys.length);
-  const spot = layout.drawnSpot;
+  // The pile changes face only when the thrown card lands.
+  const [shownDiscard, setShownDiscard] = useState(topDiscard);
+  useEffect(() => {
+    const id = setTimeout(() => setShownDiscard(topDiscard), THROW_MS + FLIP_MS);
+    return () => clearTimeout(id);
+  }, [topDiscard?.id]);
+  // Own drawn card turns over on top of the draw pile.
+  const spot = ui.mode === 'drawn' ? layout.drawPile : layout.drawnSpot;
+  // At the start of a turn the discard card can be taken: tap it, then tap the card of yours it replaces.
+  const [takingDiscard, setTakingDiscard] = useState(false);
+  const canTakeDiscard = ui.mode === 'turn' && [0, 1, 2, 3].some((i) => ui.slotActions(i).some((a) => a.type === 'TAKE_DISCARD'));
+  useEffect(() => {
+    if (!canTakeDiscard) setTakingDiscard(false);
+  }, [canTakeDiscard]);
+  const discardDrawn = ui.mode === 'drawn' ? ui.buttons.find((b) => b.key === 'discard')?.onPress : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -94,15 +124,17 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
           hand={view.hands[seat.seat] ?? []}
           name={seatName(seat.seat, t)}
           scoreText={t('seat.score', { n: view.totals[seat.seat] ?? 0 })}
-          readyText={view.caller === seat.seat ? t('seat.ready') : null}
+          readyText={view.caller === seat.seat ? 'GOG' : null}
           isTurn={view.phase !== 'ROUND_OVER' && view.phase !== 'GAME_OVER' && view.currentPlayer === seat.seat}
           seatSelectable={ui.seatSelectable(seat.seat)}
-          selectableSlots={ui.selectable(seat.seat)}
+          selectableSlots={ui.mode === 'drawn' ? EMPTY_SLOTS : ui.selectable(seat.seat)}
           selectedSlots={ui.selected(seat.seat)}
-          highlightedSlots={ui.highlighted(seat.seat)}
+          revealedCards={revealedFor(ui.reveals, seat.seat)}
+          highlightedSlots={ui.mode === 'drawn' ? ui.selectable(seat.seat) : ui.highlighted(seat.seat)}
           onSlotPress={(slot) => ui.pressSlot(seat.seat, slot)}
           onSeatPress={() => ui.pressSeat(seat.seat)}
           onInfo={seat.seat === 0 ? openInfo : undefined}
+          dragBounds={layout.safe}
         />
       ))}
 
@@ -110,6 +142,7 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
         rect={layout.drawPile}
         label={t('game.drawPile')}
         count={view.drawPileCount}
+        sideLabel={t('game.cardsLeft', { n: view.drawPileCount })}
         faceDown={view.drawPileCount > 0}
         selectable={ui.canDraw}
         onPress={ui.pressDraw}
@@ -117,30 +150,17 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
       <Pile
         rect={layout.discardPile}
         label={t('game.discardPile')}
-        top={topDiscard}
+        top={shownDiscard}
+        selectable={!!discardDrawn || canTakeDiscard}
+        onPress={discardDrawn ?? (canTakeDiscard ? () => setTakingDiscard((v) => !v) : undefined)}
         count={view.discardPile.length}
         onInfo={topDiscard ? () => openInfo(topDiscard.contentKey) : undefined}
       />
 
-      <View style={{ position: 'absolute', left: spot.x, top: spot.y, width: spot.w, height: spot.h }}>
-        {view.drawn === null ? (
-          <View
-            style={{
-              width: spot.w,
-              height: spot.h,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderStyle: 'dashed',
-              borderColor: colors.border,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppText style={{ fontSize: 10, color: colors.textMuted }}>{t('game.drawn')}</AppText>
-          </View>
-        ) : 'hidden' in view.drawn ? (
-          <CardBack width={spot.w} height={spot.h} />
-        ) : (
+      <AnimatedRect rect={spot} from={layout.drawPile} style={{ transform: [{ rotate: view.drawn !== null ? '-14deg' : '0deg' }] }}>
+        <Flip side={view.drawn !== null}>
+        {view.drawn === null || 'hidden' in view.drawn ? null  : (
+          <Pressable onPress={() => (useZoom.getState().show(view.drawn as Parameters<ReturnType<typeof useZoom.getState>['show']>[0]))}>
           <Card
             card={view.drawn}
             width={spot.w}
@@ -148,36 +168,16 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
             highlighted
             onInfo={() => openInfo((view.drawn as { contentKey: string }).contentKey)}
           />
+          </Pressable>
         )}
-      </View>
+        </Flip>
+      </AnimatedRect>
 
-      <View
-        style={{
-          position: 'absolute',
-          left: layout.infoPanel.x,
-          top: layout.infoPanel.y,
-          width: layout.infoPanel.w,
-          height: layout.infoPanel.h,
-          backgroundColor: colors.surface,
-          borderRadius: 10,
-          padding: 6,
-          overflow: 'hidden',
-        }}
-      >
-        <AppText style={{ fontSize: 11, color: colors.accent, fontWeight: '700' }}>
-          {t('game.round', { round: view.round, total: view.config.totalRounds })}
-        </AppText>
-        {ui.revealText ? (
-          <AppText style={{ fontSize: 12, color: colors.highlight, fontWeight: '700' }}>{ui.revealText}</AppText>
-        ) : null}
-        {logLines.map((line, i) => (
-          <AppText key={i} numberOfLines={1} style={{ fontSize: 11, color: i === 0 ? colors.text : colors.textMuted }}>
-            {line}
-          </AppText>
-        ))}
-      </View>
+      <TapZones ui={ui} layout={layout} takeOnly={takingDiscard} />
+      <RoundFlow ui={ui} layout={layout} />
 
-      <ActionBar rect={layout.actionBar} title={ui.title} instruction={ui.instruction} buttons={ui.buttons} />
+      <Controls rect={layout.controls} buttons={ui.buttons} />
+      <RevealPopup ui={ui} layout={layout} />
 
       {sheetOpen ? (
         <Pressable
@@ -227,22 +227,10 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
         </Sheet>
       ) : null}
 
-      {ui.toast ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: layout.safe.y + 4,
-            left: layout.safe.x + 8,
-            right: 8,
-            backgroundColor: colors.toast,
-            borderRadius: 8,
-            padding: 8,
-          }}
-        >
-          <AppText style={{ fontSize: 12 }}>{ui.toast}</AppText>
-        </View>
-      ) : null}
+      <FlyLayer events={ui.events} layout={layout} handSizes={view.hands.map((h) => h.length)} />
+      <FxLayer events={ui.events} describe={describe} />
+      <ZoomOverlay />
+
     </View>
   );
 }

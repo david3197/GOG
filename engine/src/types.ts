@@ -41,6 +41,19 @@ export interface Card {
   rankKey: string;
 }
 
+/** Why a card was shown for a moment. */
+export type RevealSource = "INITIAL_PEEK" | "SEE_OWN" | "PEEK_OTHER" | "TAKE_A_ROUND" | "SWAP_AND_SEE" | "MATCH_FAILED";
+
+/** A card one player was allowed to look at during the last action. Cleared by the next action. */
+export interface RevealRecord {
+  seq: number;
+  viewer: PlayerId;
+  player: PlayerId;
+  slot: number;
+  cardId: string;
+  source: RevealSource;
+}
+
 export interface Slot {
   cardId: string;
   /** Players who currently know which card is in this slot. */
@@ -51,7 +64,7 @@ export interface Slot {
 export type RngState = [number, number, number, number];
 
 export interface GameConfig {
-  playerCount: 2 | 3 | 4;
+  playerCount: number;
   /** Default 5. */
   totalRounds?: number;
   /**
@@ -65,13 +78,16 @@ export interface GameConfig {
   failedMatchPenalty?: number;
   /** Default "adopt". See ThiefRule. */
   thiefRule?: ThiefRule;
+  /** Nobody may call GOG until every player has played this many turns in the round. Default 3. */
+  minTurnsBeforeCall?: number;
 }
 
 export interface ResolvedConfig {
-  playerCount: 2 | 3 | 4;
+  playerCount: number;
   totalRounds: number;
   failedMatchPenalty: number;
   thiefRule: ThiefRule;
+  minTurnsBeforeCall: number;
 }
 
 export type Phase =
@@ -86,6 +102,8 @@ export type Phase =
 
 export interface SeeOwnArgs {
   slot: number;
+  /** A second own card to look at as well. The engine offers pairs; a single slot is still accepted. */
+  slot2?: number;
 }
 export interface PeekOtherArgs {
   targetPlayer: PlayerId;
@@ -194,6 +212,8 @@ export interface RoundResult {
   /** True when the THIEF rule changed a score this round. */
   thiefApplied: boolean;
   caller: PlayerId | null;
+  /** The caller did not have the lowest score, so their score was doubled. */
+  callerDoubled?: boolean;
 }
 
 export interface GameState {
@@ -218,6 +238,12 @@ export interface GameState {
   history: RoundResult[];
   rngState: RngState;
   winners: PlayerId[];
+  /** Looks granted by the last action (transient: cleared at the start of every action). */
+  reveals?: RevealRecord[];
+  /** Turns each player has completed in this round (for the rule that stops an early GOG call). */
+  turnsTaken?: number[];
+  /** Counter that gives every reveal a unique, increasing seq. */
+  revealSeq?: number;
 }
 
 export type ApplyResult =
@@ -230,14 +256,26 @@ export type VisibleSlot = { hidden: true } | { hidden: false; card: Card };
 
 /** The part of the config every client may see. Never contains the seed. */
 export type PublicConfig = {
-  playerCount: 2 | 3 | 4;
+  playerCount: number;
   totalRounds: number;
   failedMatchPenalty: number;
   thiefRule: ThiefRule;
+  minTurnsBeforeCall: number;
 };
+
+/** A temporary look: the card is face up for the moment the action that granted it is on screen. */
+export interface ViewReveal {
+  seq: number;
+  player: PlayerId;
+  slot: number;
+  card: Card;
+  source: RevealSource;
+}
 
 export interface PlayerView {
   viewer: PlayerId;
+  /** Looks the viewer got from the last action. Hands are face down in `hands` during play. */
+  reveals: ViewReveal[];
   config: PublicConfig;
   phase: Phase;
   round: number;

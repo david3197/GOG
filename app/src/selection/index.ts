@@ -48,6 +48,9 @@ function pathOfCommand(p: Flat, command: string): { prefix: Token[]; set: Token[
   const num = (v: unknown): number => v as number;
   switch (command) {
     case 'SEE_OWN':
+      // Two own cards, in any order; a lone card when only one is left.
+      if (typeof p.slot2 === 'number') return { prefix: [], set: [slotToken(0, num(p.slot)), slotToken(0, num(p.slot2))] };
+      return { prefix: [slotToken(0, num(p.slot))], set: [] };
     case 'WIPEOUT':
       return { prefix: [slotToken(0, num(p.slot))], set: [] };
     case 'PEEK_OTHER':
@@ -73,8 +76,17 @@ function pathOfCommand(p: Flat, command: string): { prefix: Token[]; set: Token[
   }
 }
 
+const pathCache = new WeakMap<Action, ActionPath | null>();
+
 /** The tokens that pick an action out of a list, or null when the action is not a selectable one. */
 export function actionPath(action: Action): ActionPath | null {
+  if (pathCache.has(action)) return pathCache.get(action) ?? null;
+  const path = computeActionPath(action);
+  pathCache.set(action, path);
+  return path;
+}
+
+function computeActionPath(action: Action): ActionPath | null {
   switch (action.type) {
     case 'RESOLVE_COMMAND': {
       const params = action.params as CommandParams & Flat;
@@ -270,7 +282,18 @@ export function instructionFor(
  * by applyAction). With 4 players that list does not offer every slot, so the UI rebuilds the full list from the
  * public hand sizes. The rebuilt actions have exactly the same shape as the engine's.
  */
+const completeCache = new WeakMap<readonly Action[], { key: string; result: Action[] }>();
+
 export function completeTakeARound(legal: readonly Action[], handSizes: readonly number[]): Action[] {
+  const key = handSizes.join(',');
+  const hit = completeCache.get(legal);
+  if (hit && hit.key === key) return hit.result;
+  const result = buildTakeARound(legal, handSizes);
+  completeCache.set(legal, { key, result });
+  return result;
+}
+
+function buildTakeARound(legal: readonly Action[], handSizes: readonly number[]): Action[] {
   const sample = legal.find((a) => {
     if (a.type !== 'RESOLVE_COMMAND') return false;
     const p = a.params as unknown as Flat;

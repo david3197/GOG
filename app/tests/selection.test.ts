@@ -51,10 +51,13 @@ describe('progressive filtering for every command', () => {
     }
   });
 
-  it('SEE_OWN: one tap on an own slot', () => {
+  it('SEE_OWN: two taps on two own cards, in any order', () => {
     const legal = legalOf(commandState('SEE_OWN'));
-    const step = resolveSelection(legal, [slotToken(0, 2)]);
-    expect(step).toEqual({ kind: 'done', action: { type: 'RESOLVE_COMMAND', params: { command: 'SEE_OWN', slot: 2 } } });
+    const one = resolveSelection(legal, [slotToken(0, 3)]);
+    expect(one.kind).toBe('choose');
+    const step = resolveSelection(legal, [slotToken(0, 3), slotToken(0, 1)]);
+    expect(step).toEqual({ kind: 'done', action: { type: 'RESOLVE_COMMAND', params: { command: 'SEE_OWN', slot: 1, slot2: 3 } } });
+    expect(resolveSelection(legal, [slotToken(0, 1), slotToken(0, 3)])).toEqual(step);
   });
 
   it('PEEK_OTHER: a tap on an opponent card, none on own cards', () => {
@@ -156,7 +159,7 @@ describe('progressive filtering for every command', () => {
       expect(applies(state, exch.action)).toBe(true);
     }
     expect(resolveSelection(sel, [copyToken('MESS_UP'), playerToken(1)]).kind).toBe('done');
-    expect(resolveSelection(sel, [copyToken('SEE_OWN'), slotToken(0, 3)]).kind).toBe('done');
+    expect(resolveSelection(sel, [copyToken('SEE_OWN'), slotToken(0, 3), slotToken(0, 0)]).kind).toBe('done');
   });
 
   it('ITS_UP_TO_YOU can copy TAKE_A_ROUND with one pick per player', () => {
@@ -198,7 +201,7 @@ describe('TAKE_A_ROUND with 4 players', () => {
 
 describe('the other phases', () => {
   it('GUESS_THIEF is a single tap on a player', () => {
-    const base = JSON.parse(JSON.stringify(createGame({ playerCount: 3, seed: 3 }))) as GameState;
+    const base = JSON.parse(JSON.stringify(createGame({ playerCount: 3, seed: 3, minTurnsBeforeCall: 0 }))) as GameState;
     base.phase = 'THIEF_GUESS';
     base.caller = 0;
     const legal = getLegalActions(base, 0);
@@ -214,7 +217,7 @@ describe('the other phases', () => {
   });
 
   it('TURN_START: draw, call ready and slot menus come from the legal list', () => {
-    const state = createGame({ playerCount: 2, seed: 11 });
+    const state = createGame({ playerCount: 2, seed: 11, minTurnsBeforeCall: 0 });
     const opts = turnStartOptions(getLegalActions(state, 0));
     expect(opts.canDraw).toBe(true);
     expect(opts.canCallReady).toBe(true);
@@ -223,7 +226,7 @@ describe('the other phases', () => {
   });
 
   it('DRAWN_DECISION: keep slots plus a discard button', () => {
-    const state = createGame({ playerCount: 2, seed: 11 });
+    const state = createGame({ playerCount: 2, seed: 11, minTurnsBeforeCall: 0 });
     const drawn = applyAction(state, 0, { type: 'DRAW' });
     if (!drawn.ok) throw new Error(drawn.error);
     const opts = drawnDecisionOptions(getLegalActions(drawn.state, 0));

@@ -8,14 +8,30 @@ import type { GameEvent, GameState, PlayerId, PlayerView, VisibleSlot } from "./
  * Hands are fully revealed once a round is over (ROUND_OVER / GAME_OVER).
  */
 export function getPlayerView(state: GameState, viewer: PlayerId): PlayerView {
+  return buildView(state, viewer, false);
+}
+
+/**
+ * The view a bot reasons with: the same as getPlayerView, but every card the bot remembers is face up in
+ * `hands`. The memory (knownBy) is the bot's, so this never shows more than the bot has actually seen.
+ * Humans and clients must use getPlayerView, which keeps hands face down during play.
+ */
+export function getBotView(state: GameState, viewer: PlayerId): PlayerView {
+  return buildView(state, viewer, true);
+}
+
+function buildView(state: GameState, viewer: PlayerId, withMemory: boolean): PlayerView {
   const revealAll = state.phase === "ROUND_OVER" || state.phase === "GAME_OVER";
   const hands: VisibleSlot[][] = state.hands.map((hand) =>
     hand.map((slot): VisibleSlot =>
-      revealAll || slot.knownBy.includes(viewer)
+      revealAll || (withMemory && slot.knownBy.includes(viewer))
         ? { hidden: false, card: { ...getCard(slot.cardId) } }
         : { hidden: true },
     ),
   );
+  const reveals = (state.reveals ?? [])
+    .filter((r) => r.viewer === viewer)
+    .map((r) => ({ seq: r.seq, player: r.player, slot: r.slot, card: { ...getCard(r.cardId) }, source: r.source }));
   let drawn: PlayerView["drawn"] = null;
   if (state.drawn) {
     drawn = state.drawn.by === viewer ? { ...getCard(state.drawn.cardId) } : { hidden: true };
@@ -26,11 +42,13 @@ export function getPlayerView(state: GameState, viewer: PlayerId): PlayerView {
   }
   return {
     viewer,
+    reveals,
     config: {
       playerCount: state.config.playerCount,
       totalRounds: state.config.totalRounds,
       failedMatchPenalty: state.config.failedMatchPenalty,
       thiefRule: state.config.thiefRule,
+      minTurnsBeforeCall: state.config.minTurnsBeforeCall,
     },
     phase: state.phase,
     round: state.round,

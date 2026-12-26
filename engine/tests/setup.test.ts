@@ -49,7 +49,7 @@ describe("createGame", () => {
     expect(JSON.stringify(s)).not.toContain('"seed"');
   });
   it("rejects invalid configs", () => {
-    expect(() => createGame({ playerCount: 5 as unknown as 4, seed: 1 })).toThrow();
+    expect(() => createGame({ playerCount: 8, seed: 1 })).toThrow(); // 2 to 7 players are allowed now
     expect(() => createGame({ playerCount: 2, seed: 1, totalRounds: 0 })).toThrow();
   });
   it("rejects an all-zero tuple seed and never expands a number seed to all zero", () => {

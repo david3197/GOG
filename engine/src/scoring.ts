@@ -91,6 +91,15 @@ export function finalizeRound(s: GameState, suspect: PlayerId | null = null): Ga
   const base = handValues.map((v, p) => v + (penalties[p] ?? 0));
   const holder = thiefRuleInForce(s) ? findThiefHolder(s) : null;
   const { scores, applied } = applyThiefRule(base, holder, s.caller, s.config.thiefRule, suspect);
+  // A caller who does not have the lowest score pays for it: their score counts twice this round.
+  let callerDoubled = false;
+  if (s.caller !== null) {
+    const mine = scores[s.caller] as number;
+    if (scores.some((v, p) => p !== s.caller && v < mine) && mine > 0) {
+      scores[s.caller] = mine * 2;
+      callerDoubled = true;
+    }
+  }
   // A pass only exists when the question was actually asked (another player holds the thief).
   const asked =
     holder !== null &&
@@ -110,6 +119,7 @@ export function finalizeRound(s: GameState, suspect: PlayerId | null = null): Ga
     thiefPassed: passed,
     thiefApplied: applied,
     caller: s.caller,
+    callerDoubled,
   };
   s.history.push(result);
   s.drawn = null;

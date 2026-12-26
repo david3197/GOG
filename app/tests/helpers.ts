@@ -6,7 +6,7 @@ export function commandState(
   command: Exclude<CommandType, 'THIEF'>,
   opts: { playerCount?: 2 | 3 | 4; discard?: string[]; step?: 'RESOLVE' | 'SWAP_DECISION' } = {},
 ): GameState {
-  const base = createGame({ playerCount: opts.playerCount ?? 3, seed: 7 });
+  const base = createGame({ playerCount: opts.playerCount ?? 3, seed: 7, minTurnsBeforeCall: 0 });
   const state: GameState = JSON.parse(JSON.stringify(base)) as GameState;
   state.phase = 'COMMAND_PENDING';
   state.currentPlayer = 0;

@@ -16,6 +16,7 @@ export const colors = {
   danger: '#E0566B',
   success: '#7DE0A8',
   table: '#3F235E',
+  tableBand: '#2E1847',
   tableEdge: '#F2D14A',
   cardNumber: '#3F235E',
   cardNumberText: '#F6ECBE',

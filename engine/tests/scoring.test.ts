@@ -3,7 +3,7 @@ import { createGame, getLegalActions, getPlayerView, totalScores } from "../src/
 import { autoStep, baseState, cid, countCards, expectFail, nid, play, step } from "./helpers";
 import type { GameConfig, GameState } from "../src/index";
 
-const SAFE_DRAWS = [nid(10, 4), nid(10, 3)]; // top is the last element
+const SAFE_DRAWS = [nid(6, 4), nid(6, 3), nid(6, 2)]; // a 6 fires nothing when discarded (7 to 10 now do) // top is the last element
 
 /** p0 calls ready; p1 and p2 draw and discard a harmless number card. */
 function endRound(s: GameState): GameState {
@@ -31,7 +31,7 @@ describe("round scoring", () => {
     expect(g.phase).toBe("ROUND_OVER");
     const r = g.history[0]!;
     expect(r.handValues).toEqual([39, 4, 8]);
-    expect(r.scores).toEqual([39, 4, 8]);
+    expect(r.scores).toEqual([78, 4, 8]); // the caller is not the lowest: doubled
     expect(r.winners).toEqual([1]);
   });
   it("adds failed-match penalties", () => {
@@ -50,7 +50,7 @@ describe("round scoring", () => {
       hands: { 0: hand(nid(3), nid(3, 2), nid(3, 3), nid(3, 4)), 1: hand(nid(1), nid(1, 2), nid(1, 3), nid(1, 4)), 2: hand(nid(2), nid(2, 2), nid(0), nid(0, 2)) },
     });
     const g = endRound(s);
-    expect(g.history[0]!.scores).toEqual([12, 4, 4]);
+    expect(g.history[0]!.scores).toEqual([24, 4, 4]);
     expect(g.history[0]!.winners).toEqual([1, 2]);
   });
   it("an empty hand scores 0", () => {
@@ -110,7 +110,7 @@ describe("thief rule (Demas)", () => {
   });
   it("wrong guess: the holder and the caller trade round scores", () => {
     const g = step(endRound(thiefState()), 0, { type: "GUESS_THIEF", suspect: 2 });
-    expect(g.history[0]!.scores).toEqual([9, 4, 8]);
+    expect(g.history[0]!.scores).toEqual([18, 4, 8]);
     expect(g.history[0]!.handValues).toEqual([4, 9, 8]);
     expect(g.history[0]!.thiefSuspect).toBe(2);
     expect(g.history[0]!.thiefPassed).toBe(false);
@@ -120,7 +120,7 @@ describe("thief rule (Demas)", () => {
   it("passing: no name is given and the trade happens anyway", () => {
     const g = step(endRound(thiefState()), 0, { type: "PASS_THIEF" });
     expect(g.phase).toBe("ROUND_OVER");
-    expect(g.history[0]!.scores).toEqual([9, 4, 8]);
+    expect(g.history[0]!.scores).toEqual([18, 4, 8]);
     expect(g.history[0]!.thiefSuspect).toBeNull();
     expect(g.history[0]!.thiefPassed).toBe(true);
     expect(g.history[0]!.thiefApplied).toBe(true);
@@ -135,7 +135,7 @@ describe("thief rule (Demas)", () => {
   it("nothing happens when the caller holds the thief: no question, no trade", () => {
     const g = endRound(thiefState(true));
     expect(g.phase).toBe("ROUND_OVER");
-    expect(g.history[0]!.scores).toEqual([9, 4, 8]);
+    expect(g.history[0]!.scores).toEqual([18, 4, 8]);
     expect(g.history[0]!.thiefHolder).toBe(0);
     expect(g.history[0]!.thiefSuspect).toBeNull();
     expect(g.history[0]!.thiefPassed).toBe(false);
@@ -155,7 +155,7 @@ describe("thief rule (Demas)", () => {
   it("the thief keeps its 10 points in hand, and the trade uses the scores before it", () => {
     const g = step(endRound(thiefState()), 0, { type: "GUESS_THIEF", suspect: 2 });
     expect(g.history[0]!.handValues[1]).toBe(9);
-    expect(g.history[0]!.scores).toEqual([9, 4, 8]);
+    expect(g.history[0]!.scores).toEqual([18, 4, 8]);
   });
   it("equal scores trade to the same numbers and count as nothing applied", () => {
     const s = baseState({}, {
@@ -170,7 +170,7 @@ describe("thief rule (Demas)", () => {
   it("thiefRule 'swap': the scores trade with no question", () => {
     const g = endRound(thiefState(false, { thiefRule: "swap" }));
     expect(g.phase).toBe("ROUND_OVER");
-    expect(g.history[0]!.scores).toEqual([9, 4, 8]);
+    expect(g.history[0]!.scores).toEqual([18, 4, 8]);
     expect(g.history[0]!.thiefSuspect).toBeNull();
     expect(g.history[0]!.thiefPassed).toBe(false);
     expect(g.history[0]!.winners).toEqual([1]);
@@ -215,7 +215,7 @@ describe("thief rule (Demas)", () => {
       g = step(g, 1, { type: "DRAW" });
       g = step(g, 1, { type: "DISCARD_DRAWN" });
       expect(g.phase).toBe("ROUND_OVER");
-      expect(g.history[0]!.scores).toEqual([9, 8]);
+      expect(g.history[0]!.scores).toEqual([18, 8]);
       expect(g.history[0]!.thiefHolder).toBeNull();
       expect(g.history[0]!.thiefApplied).toBe(false);
     });
