@@ -1,14 +1,17 @@
 import { FirebaseRoomBackend } from './firebaseBackend';
-import { ONLINE_CONFIG, onlineConfigured } from './config';
+import { ONLINE_CONFIG, onlineConfigured, RELAY_URL } from './config';
+import { RelayRoomBackend } from './relayBackend';
 import type { RoomBackend } from './types';
 import { RoomError } from './types';
 
 let backend: (RoomBackend & { signIn?(): Promise<string> }) | null = null;
 
-/** The online service of this build, or null when it is not configured (see config.ts). */
-export function getBackend(): (RoomBackend & { signIn?(): Promise<string> }) | null {
-  if (!onlineConfigured()) return null;
-  backend ??= new FirebaseRoomBackend(ONLINE_CONFIG);
+/**
+ * The online service of this build: a Firebase database when its config is present, otherwise the public relay that
+ * needs no setup at all (see config.ts). Never null, so the room buttons always work.
+ */
+export function getBackend(): RoomBackend & { signIn?(): Promise<string> } {
+  if (!backend) backend = onlineConfigured() ? new FirebaseRoomBackend(ONLINE_CONFIG) : new RelayRoomBackend({ url: RELAY_URL });
   return backend;
 }
 
