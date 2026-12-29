@@ -28,8 +28,10 @@ export const colors = {
   badge: '#EFDA76',
   badgeText: '#2A1A49',
   highlight: '#EFDA76',
-  selected: '#5AC8FF',
-  selectable: '#7DE0A8',
+  // The card the player picked, and a card they may pick: warm amber, so the only cool colours on the
+  // table stay the printed cards themselves. Both are brighter than the resting gold edge (cardGold).
+  selected: '#FFDE8A',
+  selectable: '#F0A63C',
   overlay: 'rgba(0,0,0,0.62)',
   toast: '#7A1F2D',
   cardGold: '#AE9361',
