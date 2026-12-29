@@ -35,7 +35,7 @@ function BigButton({ label, onPress, primary }: { label: string; onPress(): void
   return (
     <Pressable onPress={onPress} style={{ borderRadius: radii.button }}>
       <MetalSurface
-        variant={primary ? 'gold' : 'purple'}
+        variant={primary ? 'yellow' : 'purple'}
         radius={radii.button}
         style={{ minHeight: 52, width: 260, alignItems: 'center', justifyContent: 'center' }}
       >
