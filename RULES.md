@@ -65,3 +65,14 @@ You must draw the action card from the deck in order to activate it. And if an a
 - Card 30 — Judas Iscariot: the highest penalty in the game.
 
 Note (same day): David said the box holds 68 cards in total, and the card-breakdown image is still to come.
+
+---
+
+## ملاحظات تنفيذية (مش من نص ديفيد)
+
+الحاجات دي قرارات اتاخدت وقت التنفيذ، ومكتوبة بالتفصيل في `RULES_DIFF.md` و`engine/RULES_ASSUMPTIONS.md`:
+
+- **الحرامي بيتلغى لما يبقى فيه لاعبين بس** (قرار ديفيد، 11 ديسمبر 2026): كارت الحرامي بيرجع كارت 10 عادي.
+- **الماتش الغلط عليه 10 نقط** (`failedMatchPenalty` في المحرك).
+- **الغرف أونلاين**: اللعبة اللي بتتلعب في روم بتتولد بـ3 راوندات افتراضيًا، وصاحب الغرفة أول كرسي، والباقي بترتيب دخولهم.
+- **العدد**: العلبة 68 كرت متوزعين على 23 تصميم في `content/cards.json` (`copies` لكل تصميم).
