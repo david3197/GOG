@@ -32,6 +32,8 @@ export const colors = {
   // table stay the printed cards themselves. Both are brighter than the resting gold edge (cardGold).
   selected: '#FFDE8A',
   selectable: '#F0A63C',
+  /** The card lying on the ground once the player taps it, before they pick the card of theirs to swap. */
+  groundSelected: '#3E8BFF',
   overlay: 'rgba(0,0,0,0.62)',
   toast: '#7A1F2D',
   cardGold: '#AE9361',

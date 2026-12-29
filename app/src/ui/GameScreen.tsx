@@ -173,6 +173,8 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
         label={t('game.discardPile')}
         top={shownDiscard}
         selectable={!!discardDrawn || !!pressTable}
+        selectedRing={takingDiscard ? colors.groundSelected : undefined}
+        testID={takingDiscard ? 'discard-pile-selected' : canTakeDiscard ? 'discard-pile-takeable' : 'discard-pile'}
         onPress={discardDrawn ?? pressTable}
         count={view.discardPile.length}
         onInfo={topDiscard ? () => openInfo(topDiscard.contentKey) : undefined}

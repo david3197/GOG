@@ -10,8 +10,8 @@ import { AppText } from './AppText';
 import { Card } from './Card';
 import type { GameUi } from './useGameUi';
 
-const PEEK_SECONDS = 5;
-const TURN_SECONDS = 5;
+const PEEK_SECONDS = 10;
+const TURN_SECONDS = 10;
 
 function useCountdown(seconds: number, key: unknown, onEnd: () => void, paused = false): number {
   const stop = useRef(paused);

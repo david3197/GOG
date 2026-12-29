@@ -14,6 +14,8 @@ export interface CardProps {
   highlighted?: boolean;
   selectable?: boolean;
   selected?: boolean;
+  /** Draws this ring colour instead of the usual selected / highlighted / selectable one. */
+  ringColor?: string;
   /** Shows the Know more button; only pass it for face-up cards the player can see. */
   onInfo?: () => void;
 }
@@ -24,11 +26,11 @@ export interface CardProps {
  * name pill, artwork, tagline) comes from the print file. The ring drawn here is only the
  * selection / highlight state.
  */
-export function Card({ card, width, height, highlighted, selectable, selected, onInfo }: CardProps): React.JSX.Element {
+export function Card({ card, width, height, highlighted, selectable, selected, ringColor, onInfo }: CardProps): React.JSX.Element {
   const lang = useSettings((s) => s.language);
   const face = cardFace(card.contentKey, lang);
-  const ring = selected ? colors.selected : highlighted ? colors.highlight : selectable ? colors.selectable : colors.cardGold;
-  const ringWidth = selected || highlighted || selectable ? 2.5 : 1.5;
+  const ring = ringColor ?? (selected ? colors.selected : highlighted ? colors.highlight : selectable ? colors.selectable : colors.cardGold);
+  const ringWidth = ringColor || selected || highlighted || selectable ? 3 : 1.5;
   return (
     <View
       accessibilityLabel={cardTitle(card.contentKey, lang)}
