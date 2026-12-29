@@ -125,6 +125,16 @@ export class LocalGameController implements DisposableController {
     return { ok: true };
   }
 
+  private paused = false;
+
+  setPaused(v: boolean): void {
+    this.paused = v;
+    if (v && this.timer !== null) {
+      this.scheduler.clearTimeout(this.timer);
+      this.timer = null;
+    } else if (!v) this.scheduleBot();
+  }
+
   dispose(): void {
     this.disposed = true;
     if (this.timer !== null) {
@@ -145,7 +155,7 @@ export class LocalGameController implements DisposableController {
 
   /** Schedules the next bot move when a bot is the one to act. Never blocks: the move runs from a timer. */
   private scheduleBot(): void {
-    if (this.disposed || this.timer !== null) return;
+    if (this.disposed || this.paused || this.timer !== null) return;
     const actor = getActingPlayer(this.state);
     if (actor === null || !this.botSeats.includes(actor)) return;
     const legalActions = getLegalActions(this.state, actor);

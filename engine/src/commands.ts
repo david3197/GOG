@@ -269,7 +269,7 @@ export function enumerateParams(s: GameState, actor: PlayerId, type: CopyableCom
   switch (type) {
     case "SEE_OWN":
       // Two of your own cards (one when only one is left).
-      if (mine.length < 2) for (const slot of mine) out.push({ command: "SEE_OWN", slot });
+      if (mine.length > 0) for (const slot of mine) out.push({ command: "SEE_OWN", slot });
       else for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) out.push({ command: "SEE_OWN", slot: mine[i]!, slot2: mine[j]! });
       break;
     case "PEEK_OTHER":

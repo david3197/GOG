@@ -8,7 +8,7 @@ import { useSettings, useT } from '../store/settings';
 import { Controls } from './Controls';
 import { RevealPopup } from './RevealPopup';
 import { FLIP_MS } from './motionConfig';
-import { preloadSounds } from '../audio/player';
+import { play, preloadSounds } from '../audio/player';
 import { AppText } from './AppText';
 import { Card } from './Card';
 import { AnimatedRect } from './Motion';
@@ -113,6 +113,27 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
   }, [canTakeDiscard]);
   const discardDrawn = ui.mode === 'drawn' ? ui.buttons.find((b) => b.key === 'discard')?.onPress : undefined;
 
+  const onPause = useCallback((v: boolean) => (controller as { setPaused?(v: boolean): void }).setPaused?.(v), [controller]);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    setPicked(null);
+    setTakingDiscard(false);
+  }, [view]);
+  const act = (slot: number, type: string) => ui.slotActions(slot).find((a) => a.type === type)?.onPress();
+  const pressOwn = (slot: number) => {
+    if (ui.mode !== 'turn') ui.pressSlot(0, slot);
+    else if (takingDiscard) act(slot, 'TAKE_DISCARD');
+    else setPicked((p) => (p === slot ? null : slot));
+  };
+  const pressTable = picked !== null ? () => act(picked, 'MATCH') : canTakeDiscard ? () => setTakingDiscard((v) => !v) : undefined;
+  const [leaving, setLeaving] = useState(false);
+  const called = view.caller !== null && view.phase !== 'ROUND_OVER' && view.phase !== 'GAME_OVER';
+  useEffect(() => {
+    if (!called) return;
+    const id = setTimeout(() => play('call'), 900);
+    return () => clearTimeout(id);
+  }, [called]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TableSurface layout={layout} />
@@ -128,10 +149,10 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
           isTurn={view.phase !== 'ROUND_OVER' && view.phase !== 'GAME_OVER' && view.currentPlayer === seat.seat}
           seatSelectable={ui.seatSelectable(seat.seat)}
           selectableSlots={ui.mode === 'drawn' ? EMPTY_SLOTS : ui.selectable(seat.seat)}
-          selectedSlots={ui.selected(seat.seat)}
+          selectedSlots={seat.seat === 0 && picked !== null ? new Set([picked]) : ui.selected(seat.seat)}
           revealedCards={revealedFor(ui.reveals, seat.seat)}
           highlightedSlots={ui.mode === 'drawn' ? ui.selectable(seat.seat) : ui.highlighted(seat.seat)}
-          onSlotPress={(slot) => ui.pressSlot(seat.seat, slot)}
+          onSlotPress={(slot) => (seat.seat === 0 ? pressOwn(slot) : ui.pressSlot(seat.seat, slot))}
           onSeatPress={() => ui.pressSeat(seat.seat)}
           onInfo={seat.seat === 0 ? openInfo : undefined}
           dragBounds={layout.safe}
@@ -151,8 +172,8 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
         rect={layout.discardPile}
         label={t('game.discardPile')}
         top={shownDiscard}
-        selectable={!!discardDrawn || canTakeDiscard}
-        onPress={discardDrawn ?? (canTakeDiscard ? () => setTakingDiscard((v) => !v) : undefined)}
+        selectable={!!discardDrawn || !!pressTable}
+        onPress={discardDrawn ?? pressTable}
         count={view.discardPile.length}
         onInfo={topDiscard ? () => openInfo(topDiscard.contentKey) : undefined}
       />
@@ -173,8 +194,8 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
         </Flip>
       </AnimatedRect>
 
-      <TapZones ui={ui} layout={layout} takeOnly={takingDiscard} />
-      <RoundFlow ui={ui} layout={layout} />
+      {ui.mode !== 'turn' ? <TapZones ui={ui} layout={layout} /> : null}
+      <RoundFlow ui={ui} layout={layout} frozen={infoKey !== null || leaving} onPause={onPause} />
 
       <Controls rect={layout.controls} buttons={ui.buttons} />
       <RevealPopup ui={ui} layout={layout} />
@@ -230,6 +251,24 @@ export function GameScreen({ controller, onPlayAgain, onHome }: GameScreenProps)
       <FlyLayer events={ui.events} layout={layout} handSizes={view.hands.map((h) => h.length)} />
       <FxLayer events={ui.events} describe={describe} />
       <ZoomOverlay />
+
+      {called ? (
+        <View testID="gog-banner" pointerEvents="none" style={{ position: 'absolute', top: insets.top + 48, alignSelf: 'center', zIndex: 80, backgroundColor: '#E0566B', borderColor: '#fff', borderWidth: 3, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 8 }}>
+          <AppText style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>{lang === 'ar' ? '🔔 GOG — آخر دورة!' : '🔔 GOG — Last turn!'}</AppText>
+        </View>
+      ) : null}
+      <Pressable testID="leave" onPress={() => setLeaving(true)} style={{ position: 'absolute', left: insets.left + 8, top: insets.top + 8, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', zIndex: 98 }}>
+        <AppText style={{ fontSize: 18 }}>✕</AppText>
+      </Pressable>
+      {leaving ? (
+        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 99, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 12, minWidth: 240 }}>
+            <AppText style={{ textAlign: 'center', fontSize: 18 }}>Are you sure?</AppText>
+            <SheetButton label="Yes" primary onPress={onHome} />
+            <SheetButton label="No" onPress={() => setLeaving(false)} />
+          </View>
+        </View>
+      ) : null}
 
     </View>
   );

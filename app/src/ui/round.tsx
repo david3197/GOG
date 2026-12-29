@@ -4,15 +4,18 @@ import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated';
 import type { Card as EngineCard } from 'gog-engine';
 import { cardInfoFromId } from '../content/cardContent';
 import { colors } from '../theme';
+import { handSlotRects } from '../layout';
 import type { computeLayout } from '../layout';
 import { AppText } from './AppText';
 import { Card } from './Card';
 import type { GameUi } from './useGameUi';
 
-const PEEK_SECONDS = 10;
-const TURN_SECONDS = 20;
+const PEEK_SECONDS = 5;
+const TURN_SECONDS = 5;
 
-function useCountdown(seconds: number, key: unknown, onEnd: () => void): number {
+function useCountdown(seconds: number, key: unknown, onEnd: () => void, paused = false): number {
+  const stop = useRef(paused);
+  stop.current = paused;
   const [left, setLeft] = useState(seconds);
   const end = useRef(onEnd);
   end.current = onEnd;
@@ -20,6 +23,7 @@ function useCountdown(seconds: number, key: unknown, onEnd: () => void): number 
     let n = seconds;
     setLeft(n);
     const id = setInterval(() => {
+      if (stop.current) return;
       n -= 1;
       setLeft(Math.max(0, n));
       if (n <= 0) {
@@ -44,7 +48,7 @@ function Peek({ cards, onDone }: { cards: EngineCard[]; onDone(): void }): React
   const left = useCountdown(PEEK_SECONDS, cards, onDone);
   const h = height * 0.66;
   return (
-    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 95, flexDirection: 'row', gap: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }}>
+    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 95, flexDirection: 'row', direction: 'ltr', gap: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }}>
       {cards.map((c, i) => (
         <Animated.View key={i} entering={ZoomIn.delay(i * 150).springify()} exiting={ZoomOut}>
           <Card card={c} width={h / 1.4} height={h} />
@@ -60,7 +64,7 @@ function Peek({ cards, onDone }: { cards: EngineCard[]; onDone(): void }): React
   );
 }
 
-export function RoundFlow({ ui, layout }: { ui: GameUi; layout: ReturnType<typeof computeLayout> }): React.JSX.Element | null {
+export function RoundFlow({ ui, layout, frozen = false, onPause }: { ui: GameUi; layout: ReturnType<typeof computeLayout>; frozen?: boolean; onPause?(v: boolean): void }): React.JSX.Element | null {
   const { view, mode, buttons } = ui;
   // The two cards shown at the start of a round come from the view's INITIAL_PEEK reveals (round 1 has no
   // event). They are kept here until Start is pressed, because the first bot move clears the view's reveals.
@@ -81,15 +85,32 @@ export function RoundFlow({ ui, layout }: { ui: GameUi; layout: ReturnType<typeo
     else if (mode === 'drawn') buttons.find((b) => b.key === 'discard')?.onPress();
     else if (mode === 'command') buttons.find((b) => b.key === 'skip')?.onPress();
     else if (mode === 'thief') buttons.find((b) => b.key === 'passThief')?.onPress();
-  });
+  }, frozen);
+  useEffect(() => onPause?.(peeking || frozen), [peeking, frozen, onPause]);
+  // علامة على الورقتين (أول مكانين شمال) 5 ثواني بعد ما يتقلبوا
+  const [mark, setMark] = useState(false);
+  useEffect(() => {
+    if (doneKey === null) return;
+    setMark(true);
+    const id = setTimeout(() => setMark(false), 5000);
+    return () => clearTimeout(id);
+  }, [doneKey]);
   if (peeking) {
     return <Peek cards={peek.cards} onDone={() => setDoneKey(peek.key)} />;
   }
   const seat = layout.seats.find((s) => s.seat === view.currentPlayer);
   if (over || !seat) return null;
+  const me = layout.seats.find((s) => s.seat === 0);
   return (
+    <>
+    {mark && me ? handSlotRects(me, view.hands[0]?.length ?? 4).slice(0, 2).map((s, i) => (
+      <View key={i} pointerEvents="none" style={{ position: 'absolute', left: s.rect.x, top: s.rect.y, width: s.rect.w, height: s.rect.h, borderWidth: 3, borderColor: '#f5b942', borderRadius: 8, alignItems: 'center', justifyContent: 'center', zIndex: 45 }}>
+        <AppText style={{ fontSize: 22 }}>👁</AppText>
+      </View>
+    )) : null}
     <View pointerEvents="none" style={{ position: 'absolute', left: seat.labelRect.x, top: seat.labelRect.y - 6, zIndex: 40 }}>
       <Badge n={left} />
     </View>
+    </>
   );
 }

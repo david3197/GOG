@@ -259,10 +259,10 @@ function doMatch(ctx: Ctx, p: PlayerId, slotIndex: number): string | null {
     s.discardPile.push(card.id);
     emit(ctx, "MATCH_SUCCEEDED", "all", { player: p, slotIndex, cardId: card.id });
   } else {
-    s.penalties[p] = (s.penalties[p] ?? 0) + s.config.failedMatchPenalty;
     slot.knownBy = allPlayerIds(s);
     for (const v of allPlayerIds(s)) addReveal(s, v, p, slotIndex, "MATCH_FAILED");
-    emit(ctx, "MATCH_FAILED", "all", { player: p, slotIndex, cardId: card.id, penalty: s.config.failedMatchPenalty });
+    emit(ctx, "MATCH_FAILED", "all", { player: p, slotIndex, cardId: card.id, penalty: 0 });
+    for (let k = 0; k < 2 && ensureDrawPile(ctx); k++) s.hands[p]!.push({ cardId: s.drawPile.pop() as string, knownBy: [] });
   }
   endTurn(ctx);
   return null;
