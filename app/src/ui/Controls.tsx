@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import type { Rect } from '../layout';
-import { MetalSurface } from './MetalSurface';
+import { colors } from '../theme';
 import { AppText } from './AppText';
 import type { UiButton } from './useGameUi';
 
@@ -30,27 +30,42 @@ export function Controls({ rect, buttons }: { rect: Rect; buttons: UiButton[] })
       }}
     >
       {chips.map((b) => (
-        <Pressable key={b.key} onPress={b.onPress} style={{ borderRadius: 18 }}>
-          <MetalSurface
-            variant={b.kind === 'primary' ? 'gold' : 'purple'}
-            radius={18}
-            style={{ minWidth: 84, minHeight: 36, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <AppText style={{ fontWeight: '800', fontSize: 13, color: b.kind === 'primary' ? '#2A1A49' : '#F6ECBE' }}>
-              {b.label}
-            </AppText>
-          </MetalSurface>
+        <Pressable
+          key={b.key}
+          onPress={b.onPress}
+          style={{
+            minWidth: 84,
+            minHeight: 36,
+            paddingHorizontal: 12,
+            borderRadius: 18,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: b.kind === 'primary' ? colors.accent : colors.surfaceAlt,
+            borderWidth: 1,
+            borderColor: colors.cardGold,
+          }}
+        >
+          <AppText style={{ fontWeight: '700', fontSize: 13, color: b.kind === 'primary' ? colors.accentText : colors.text }}>
+            {b.label}
+          </AppText>
         </Pressable>
       ))}
       {call ? (
-        <Pressable onPress={call.onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-          <MetalSurface variant="gold" radius={32} style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-            <View
-              pointerEvents="none"
-              style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderRadius: 26, borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)' }}
-            />
-            <AppText style={{ fontWeight: '900', fontSize: 20, color: '#2A1A49' }}>GOG</AppText>
-          </MetalSurface>
+        <Pressable
+          onPress={call.onPress}
+          style={({ pressed }) => ({
+            width: 64,
+            height: 64,
+            borderRadius: 32,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.accent,
+            borderWidth: 3,
+            borderColor: '#fff',
+            transform: [{ scale: pressed ? 0.94 : 1 }],
+          })}
+        >
+          <AppText style={{ fontWeight: '900', fontSize: 20, color: colors.accentText }}>GOG</AppText>
         </Pressable>
       ) : null}
     </View>

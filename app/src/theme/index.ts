@@ -5,7 +5,7 @@ export const colors = {
    * black and yellow so the screen looks brighter and more cheerful, and the cards are the
    * printed design itself. Type stays cream on black so it reads without a colour clash.
    */
-  background: '#0A0A0C',
+  background: '#2A1454',
   surface: '#1C1726',
   surfaceAlt: '#2B2337',
   border: '#EFDA76',
@@ -15,8 +15,8 @@ export const colors = {
   accentText: '#0A0A0C',
   danger: '#E0566B',
   success: '#7DE0A8',
-  table: '#3F235E',
-  tableBand: '#2E1847',
+  table: '#5B2D8E',
+  tableBand: 'rgba(30,8,64,0.35)',
   tableEdge: '#F2D14A',
   cardNumber: '#3F235E',
   cardNumberText: '#F6ECBE',
@@ -28,12 +28,8 @@ export const colors = {
   badge: '#EFDA76',
   badgeText: '#2A1A49',
   highlight: '#EFDA76',
-  // The card the player picked, and a card they may pick: warm amber, so the only cool colours on the
-  // table stay the printed cards themselves. Both are brighter than the resting gold edge (cardGold).
-  selected: '#FFDE8A',
-  selectable: '#F0A63C',
-  /** The card lying on the ground once the player taps it, before they pick the card of theirs to swap. */
-  groundSelected: '#3E8BFF',
+  selected: '#5AC8FF',
+  selectable: '#7DE0A8',
   overlay: 'rgba(0,0,0,0.62)',
   toast: '#7A1F2D',
   cardGold: '#AE9361',

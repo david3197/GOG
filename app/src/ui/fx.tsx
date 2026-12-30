@@ -238,6 +238,18 @@ export function FlyLayer({ events, layout, handSizes }: { events: readonly GameE
         fly(layout.discardPile, at(layout, p, d.slotIndex), { r1: turn(p), face: faceOf(d.takenCardId), flip: 'hide', sound: 'take' });
         if (typeof p === 'number' && typeof d.slotIndex === 'number') hold(p, d.slotIndex, THROW_MS + FLIP_MS);
         throwIt(at(before, p, d.slotIndex), p, d.discardedCardId);
+      } else if (e.type === 'COMMAND_RESOLVED' && d.command === 'MESS_UP' && typeof d.targetPlayer === 'number') {
+        // اللخبطة: كل الورق يتجمع تحت ورقة في النص وبعدين يرجع مكانه
+        const t = d.targetPlayer;
+        const n = handSizes?.[t] ?? NOMINAL_HAND;
+        const area = at(layout, t);
+        for (let i = 0; i < n && area; i++) {
+          const home = at(layout, t, i)!;
+          const mid = { x: area.x + area.w / 2 - home.w / 2, y: area.y + area.h / 2 - home.h / 2, w: home.w, h: home.h };
+          hold(t, i, LONG * 2 + 250);
+          fly(home, mid, { r0: turn(t), r1: turn(t), sound: i === 0 ? 'place' : null });
+          fly(mid, home, { r0: turn(t), r1: turn(t), delay: LONG + 250, sound: i === 0 ? 'place' : null });
+        }
       } else if (e.type === 'COMMAND_RESOLVED' && d.command === 'EXCHANGE') {
         const a = at(layout, d.actor, d.ownSlot);
         const b = at(layout, d.targetPlayer, d.targetSlot);

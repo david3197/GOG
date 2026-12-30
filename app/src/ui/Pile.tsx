@@ -18,10 +18,6 @@ export interface PileProps {
   count?: number;
   faceDown?: boolean;
   selectable?: boolean;
-  /** Ring colour for a state of its own, e.g. the ground card the player has picked up. */
-  selectedRing?: string;
-  /** Marker for tests, so a test can find this pile in the DOM. */
-  testID?: string;
   onPress?: () => void;
   /** Know more for the face-up top card. */
   onInfo?: () => void;
@@ -31,11 +27,10 @@ export interface PileProps {
   sideLabel?: string;
 }
 
-export function Pile({ rect, label, top, count, faceDown, selectable, selectedRing, testID, onPress, onInfo, from, sideLabel }: PileProps): React.JSX.Element {
+export function Pile({ rect, label, top, count, faceDown, selectable, onPress, onInfo, from, sideLabel }: PileProps): React.JSX.Element {
   const empty = !top && !faceDown;
   return (
     <Pressable
-      testID={testID}
       onPress={onPress}
       disabled={!onPress}
       style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
@@ -56,7 +51,7 @@ export function Pile({ rect, label, top, count, faceDown, selectable, selectedRi
           }
         >
           <Pressable onPress={() => (onPress ? onPress() : useZoom.getState().show(top))} onLongPress={() => useZoom.getState().show(top)}>
-            <Card card={top} width={rect.w} height={rect.h} selectable={selectable} ringColor={selectedRing} onInfo={onInfo} />
+            <Card card={top} width={rect.w} height={rect.h} selectable={selectable} onInfo={onInfo} />
           </Pressable>
         </AnimatedRect>
       ) : faceDown ? (

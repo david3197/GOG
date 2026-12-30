@@ -12,11 +12,16 @@
       "bundleIdentifier": "com.gog.app"
     },
     "android": {
-      "package": "com.gog.app"
+      "package": "com.gog.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#5B2D8E"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/icon.png"
     },
     "plugins": [
       "expo-router"
@@ -24,6 +29,7 @@
     "experiments": {
       "typedRoutes": false,
       "baseUrl": "/GOG/"
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
